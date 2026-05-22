@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>串口设备监控</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        #deviceList {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            width: 100%;
+        }
+        .device-card {
+            position: relative;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            width: calc(25% - 10px);
+            box-sizing: border-box;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .device-card h4 {
+            margin: 0 0 8px;
+            font-size: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding-right: 30px;
+        }
+        .device-card .addr {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        .reg-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 14px;
+            color: var(--text);
+        }
+        .setting-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: var(--border);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .setting-btn:hover {
+            background: var(--primary);
+            color: #fff;
+        }
+        .menu-box {
+            position: absolute;
+            top: 38px;
+            right: 12px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+            z-index: 99;
+            display: none;
+            min-width: 80px;
+        }
+        .menu-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text);
+        }
+        .menu-item:hover {
+            background: var(--border);
+        }
+        .menu-item.del {
+            color: #ff4757;
+        }
+        .mask {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.4);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+        }
+        .edit-dialog {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: 10px;
+            width: 320px;
+            border: 1px solid var(--border);
+        }
+        .edit-dialog h4 {
+            margin-bottom: 18px;
+            color: var(--text);
+        }
+        .edit-item {
+            margin-bottom: 15px;
+        }
+        .edit-item label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+        .edit-item input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: var(--card-bg);
+            color: var(--text);
+        }
+        .dialog-btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .global-bar {
+            display: flex;
+            gap: 12px;
+            margin: 16px 0;
+            flex-wrap: wrap;
+        }
+        .global-btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: #00b42a; color: white; }
+        .btn-danger { background: #ff4757; color: white; }
+        .btn-disabled { background: #ccc; color: white; cursor: not-allowed; }
+        .status-text { font-weight: bold; margin-left: 10px; color: var(--text); }
+    </style>
+</head>
+<body>
+<div class="navbar">
+    <div class="nav-left">设备监控系统</div>
+    <div class="nav-right">
+        <a href="/charge">充电</a>
+        <a href="/main">设备监控</a>
+        <a href="/task-log">任务日志</a>
+        <a href="/task-stats">任务统计</a>
+        <a href="/serial" class="active">串口监控</a>
+        <a href="/logout">退出登录</a>
+        <button onclick="toggleTheme()" class="theme-btn">切换暗色</button>
+    </div>
+</div>
+
+<div class="container" style="padding-top:20px;">
+    <h3>MODBUS 串口设备监控</h3>
+    <div class="card">
+        <h4>串口配置</h4>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <input id="port" value="COM6" placeholder="串口号" style="width:100px; padding:8px;">
+            <input id="baud" value="115200" placeholder="波特率" style="width:120px; padding:8px;">
+            <button onclick="connectSerial()" class="global-btn btn-primary">连接串口</button>
+            <span id="serialStatus" style="color:red; font-weight:bold;">未连接</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h4>添加设备</h4>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <input id="devName" placeholder="设备名称" style="width:140px; padding:8px;">
+            <input id="devAddr" placeholder="设备地址1-16" style="width:100px; padding:8px;">
+            <button onclick="addDevice()" class="global-btn btn-primary">添加设备</button>
+        </div>
+    </div>
+
+    <div class="global-bar">
+        <button id="readAllBtn" class="global-btn btn-primary" onclick="readAllDevices()">🔄 顺序读取所有设备</button>
+        <button id="pollBtn" class="global-btn btn-success" onclick="togglePoll()">▶️ 启动顺序轮询</button>
+        <span class="status-text">轮询状态：<span id="pollStatus" style="color:red">未启动</span></span>
+    </div>
+
+    <div id="deviceList"></div>
+</div>
+
+<div class="mask" id="editMask">
+    <div class="edit-dialog">
+        <h4>编辑设备信息</h4>
+        <div class="edit-item">
+            <label>设备名称</label>
+            <input type="text" id="editName">
+        </div>
+        <div class="edit-item">
+            <label>设备地址</label>
+            <input type="number" id="editAddr" min="1" max="16">
+        </div>
+        <div class="dialog-btn-group">
+            <button class="global-btn btn-primary" style="flex:1" onclick="saveEdit()">保存修改</button>
+            <button class="global-btn btn-danger" style="flex:1" onclick="closeEditDialog()">取消</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 主题
+const savedTheme = localStorage.getItem('theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    const newTheme = current === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    document.querySelector('.theme-btn').textContent = newTheme == 'light' ? '切换暗色' : '切换亮色';
+}
+document.querySelector('.theme-btn').textContent = savedTheme == 'light' ? '切换暗色' : '切换亮色';
+
+// 全局核心配置
+let devices = JSON.parse(localStorage.getItem('modbus_devices') || '[]');
+let pollTimer = null;
+const DELAY = 1000; // 固定1000ms间隔（你要求的）
+let isRunning = false; // 全局互斥锁，防止同时运行
+
+// 按地址从小到大排序（核心：固定顺序）
+function getSortedDevices() {
+    return [...devices].sort((a, b) => a.addr - b.addr);
+}
+
+// 关闭菜单
+function closeAllMenu() {
+    document.querySelectorAll('.menu-box').forEach(el => el.style.display = 'none');
+}
+document.addEventListener('click', (e) => {
+    if (!e.target.classList.contains('setting-btn')) closeAllMenu();
+});
+
+// 连接串口
+async function connectSerial() {
+    const port = document.getElementById('port').value;
+    const baud = document.getElementById('baud').value;
+    const res = await fetch('/api/serial-config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port, baudrate: baud })
+    });
+    const d = await res.json();
+    if (d.success) {
+        document.getElementById('serialStatus').innerText = '已连接';
+        document.getElementById('serialStatus').style.color = '#00b42a';
+    } else alert('串口连接失败！');
+}
+
+// 添加设备
+function addDevice() {
+    const name = document.getElementById('devName').value || `设备${devices.length + 1}`;
+    const addr = parseInt(document.getElementById('devAddr').value) || 1;
+    devices.push({ name, addr });
+    localStorage.setItem('modbus_devices', JSON.stringify(devices));
+    renderDevices();
+    document.getElementById('devName').value = '';
+    document.getElementById('devAddr').value = '';
+}
+
+// 渲染卡片
+function renderDevices() {
+    const list = document.getElementById('deviceList');
+    list.innerHTML = '';
+    getSortedDevices().forEach((dev, idx) => {
+        const card = document.createElement('div');
+        card.className = 'device-card';
+        card.innerHTML = `
+            <h4>${dev.name}</h4>
+            <div class="addr">从机地址: ${dev.addr}</div>
+            <div id="data-${idx}">
+                <div class="reg-item">寄存器1: --</div>
+                <div class="reg-item">寄存器2: --</div>
+                <div class="reg-item">寄存器3: --</div>
+                <div class="reg-item">寄存器4: --</div>
+            </div>
+            <button class="setting-btn" onclick="toggleMenu(${idx},event)">⚙</button>
+            <div class="menu-box" id="menu-${idx}">
+                <div class="menu-item" onclick="openEdit(${idx})">编辑</div>
+                <div class="menu-item del" onclick="delDevice(${idx})">删除</div>
+            </div>
+        `;
+        list.appendChild(card);
+    });
+}
+
+// 菜单/编辑/删除
+function toggleMenu(idx, e) { e.stopPropagation(); closeAllMenu(); document.getElementById(`menu-${idx}`).style.display = 'block'; }
+function openEdit(idx) { closeAllMenu(); currentOperateIndex = idx; const dev = getSortedDevices()[idx]; document.getElementById('editName').value = dev.name; document.getElementById('editAddr').value = dev.addr; document.getElementById('editMask').style.display = 'flex'; }
+function closeEditDialog() { document.getElementById('editMask').style.display = 'none'; }
+let currentOperateIndex = -1;
+function saveEdit() {
+    const name = document.getElementById('editName').value.trim();
+    const addr = parseInt(document.getElementById('editAddr').value);
+    if (!name || isNaN(addr) || addr < 1 || addr > 16) { alert('输入不合法'); return; }
+    const sorted = getSortedDevices();
+    const originalIdx = devices.findIndex(d => d.addr === sorted[currentOperateIndex].addr && d.name === sorted[currentOperateIndex].name);
+    devices[originalIdx].name = name;
+    devices[originalIdx].addr = addr;
+    localStorage.setItem('modbus_devices', JSON.stringify(devices));
+    renderDevices();
+    closeEditDialog();
+}
+function delDevice(idx) {
+    closeAllMenu();
+    if (!confirm('确定删除？')) return;
+    const sorted = getSortedDevices();
+    const originalIdx = devices.findIndex(d => d.addr === sorted[idx].addr && d.name === sorted[idx].name);
+    devices.splice(originalIdx, 1);
+    localStorage.setItem('modbus_devices', JSON.stringify(devices));
+    renderDevices();
+}
+
+// 读取单个设备
+async function readSingleDevice(cardIndex, addr) {
+    const box = document.getElementById(`data-${cardIndex}`);
+    try {
+        const res = await fetch('/api/read-device', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ addr })
+        });
+        const data = await res.json();
+        if (data.success && data.data) {
+            box.innerHTML = `
+                <div class="reg-item">寄存器1: ${data.data[0]}</div>
+                <div class="reg-item">寄存器2: ${data.data[1]}</div>
+                <div class="reg-item">寄存器3: ${data.data[2]}</div>
+                <div class="reg-item">寄存器4: ${data.data[3]}</div>
+            `;
+        } else {
+            box.innerHTML = `<div style="color:red">读取失败</div>`;
+        }
+    } catch (e) {
+        box.innerHTML = `<div style="color:red">超时</div>`;
+    }
+}
+
+// 【核心】顺序读取所有设备（地址排序 + 1000ms间隔 + 无并发）
+async function readAllDevices() {
+    if (isRunning || pollTimer) return;
+    isRunning = true;
+    setBtnDisabled(true);
+    
+    const sorted = getSortedDevices();
+    for (let i = 0; i < sorted.length; i++) {
+        await readSingleDevice(i, sorted[i].addr);
+        await new Promise(resolve => setTimeout(resolve, DELAY));
+    }
+    
+    isRunning = false;
+    setBtnDisabled(false);
+}
+
+// 【核心】全局顺序轮询
+function togglePoll() {
+    const btn = document.getElementById('pollBtn');
+    const status = document.getElementById('pollStatus');
+
+    if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        btn.innerText = "▶️ 启动顺序轮询";
+        btn.className = "global-btn btn-success";
+        status.innerText = "未启动";
+        status.style.color = "red";
+        setBtnDisabled(false);
+    } else {
+        if (isRunning) return;
+        // 轮询逻辑：执行一轮完整顺序读取，完成后等待再开始下一轮
+        pollTimer = setInterval(async () => {
+            if (isRunning) return;
+            await readAllDevices();
+        }, DELAY * (devices.length || 1) + 1000);
+        
+        btn.innerText = "⏹️ 停止顺序轮询";
+        btn.className = "global-btn btn-danger";
+        status.innerText = "运行中";
+        status.style.color = "#00b42a";
+        setBtnDisabled(true);
+    }
+}
+
+// 按钮禁用
+function setBtnDisabled(dis) {
+    const btn1 = document.getElementById('readAllBtn');
+    if (dis) {
+        btn1.disabled = true;
+        btn1.className = "global-btn btn-disabled";
+    } else {
+        btn1.disabled = false;
+        btn1.className = "global-btn btn-primary";
+    }
+}
+
+// 初始化
+renderDevices();
+</script>
+</body>
+</html>

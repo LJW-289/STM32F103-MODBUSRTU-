@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务统计</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <div class="navbar">
+        <div class="nav-left">设备监控系统</div>
+        <div class="nav-right">
+            <a href="/charge">充电</a>
+            <a href="/main">设备监控</a>
+            <a href="/task-log">任务日志</a>
+            <a href="/task-stats" class="active">任务统计</a>
+            <a href="/serial">串口监控</a>
+            <a href="/logout">退出登录</a>
+            <button onclick="toggleTheme()" class="theme-btn">切换暗色</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <h3>任务数据统计</h3>
+
+        <div class="card-group">
+            <div class="card" style="min-width:400px;">
+                <h4>今日任务统计</h4>
+                <div id="today_stats" style="font-size:18px; margin-top:10px;"></div>
+            </div>
+
+            <div class="card" style="min-width:400px;">
+                <h4>本月任务统计</h4>
+                <div id="month_stats" style="font-size:18px; margin-top:10px;"></div>
+            </div>
+        </div>
+
+        <div class="card" style="width:100%;">
+            <h4>近7天任务量趋势图</h4>
+            <div style="width:100%; height:300px; margin-top:20px;">
+                <canvas id="chart7"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="width:100%;">
+            <h4>本月每日任务量</h4>
+            <div style="width:100%; height:300px; margin-top:20px;">
+                <canvas id="chartMonth"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- 轻量级图表库（本地内置） -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // 主题
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            const newTheme = current === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.querySelector('.theme-btn').textContent = newTheme=='light'?'切换暗色':'切换亮色';
+        }
+        document.querySelector('.theme-btn').textContent = savedTheme=='light'?'切换暗色':'切换亮色';
+
+        // ======================
+        // 统计逻辑
+        // ======================
+        const allTasks = JSON.parse(localStorage.getItem('task_logs') || '{}');
+        const today = new Date().toISOString().split('T')[0];
+        const currentMonth = today.slice(0,7);
+
+        // 今日数量
+        const todayCount = (allTasks[today] || []).length;
+        document.getElementById('today_stats').innerHTML = `📊 今日完成：<b>${todayCount}</b> 条任务`;
+
+        // 本月数量
+        let monthCount = 0;
+        let monthData = {};
+        for(let date in allTasks){
+            if(date.startsWith(currentMonth)){
+                let cnt = allTasks[date].length;
+                monthCount += cnt;
+                monthData[date] = cnt;
+            }
+        }
+        document.getElementById('month_stats').innerHTML = `📅 本月总计：<b>${monthCount}</b> 条任务`;
+
+        // 近7天
+        let last7days = [];
+        let last7counts = [];
+        for(let i=6; i>=0; i--){
+            let d = new Date();
+            d.setDate(d.getDate()-i);
+            let key = d.toISOString().split('T')[0];
+            last7days.push(key.slice(5));
+            last7counts.push((allTasks[key] || []).length);
+        }
+
+        // 图表1：近7天
+        new Chart(document.getElementById('chart7'), {
+            type: 'bar',
+            data: {
+                labels: last7days,
+                datasets: [{
+                    label: '任务数',
+                    data: last7counts,
+                    backgroundColor: '#667eea'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        // 图表2：本月每日
+        let sortedDates = Object.keys(monthData).sort();
+        new Chart(document.getElementById('chartMonth'), {
+            type: 'line',
+            data: {
+                labels: sortedDates.map(d=>d.slice(8)),
+                datasets: [{
+                    label: '日任务量',
+                    data: sortedDates.map(d=>monthData[d]),
+                    borderColor: '#764ba2',
+                    backgroundColor: 'rgba(118,75,162,0.1)',
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+    </script>
+</body>
+</html>

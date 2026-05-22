@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>共享充电宝 - 充电支付</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .pay-card {
+            max-width: 420px;
+            margin: 0 auto;
+            text-align: center;
+            padding: 30px;
+        }
+        .pay-img {
+            width: 100%;
+            max-width: 360px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+            margin: 20px 0;
+        }
+        .title {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--text);
+            margin-bottom: 10px;
+        }
+        .desc {
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        .back-btn {
+            padding: 10px 25px;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+<!-- 导航栏 -->
+<div class="navbar">
+    <div class="nav-left">设备监控系统</div>
+    <div class="nav-right">
+        <a href="/charge">充电</a>
+        <a href="/main">设备监控</a>
+        <a href="/task-log">任务日志</a>
+        <a href="/task-stats">任务统计</a>
+        <a href="/serial">串口监控</a>
+        <a href="/logout">退出登录</a>
+        <button onclick="toggleTheme()" class="theme-btn">切换暗色</button>
+</div>
+</div>
+
+<div class="container">
+    <div class="card pay-card">
+        <div class="title">🔌 共享充电宝 - 在线充电</div>
+        <div class="desc">
+            请扫描下方二维码支付<br>
+            支付成功后自动启动供电模式<br>
+            （测试页面，无需真实支付）
+        </div>
+
+        <!-- 你的支付图片 -->
+        <img src="/static/２.jpg" class="pay-img" alt="支付二维码">
+
+        <button class="back-btn" onclick="history.back()">← 返回上一页</button>
+    </div>
+</div>
+
+<script>
+    // 主题
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme');
+        const newTheme = current === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        document.querySelector('.theme-btn').textContent = newTheme=='light'?'切换暗色':'切换亮色';
+    }
+    document.querySelector('.theme-btn').textContent = savedTheme=='light'?'切换暗色':'切换亮色';
+</script>
+</body>

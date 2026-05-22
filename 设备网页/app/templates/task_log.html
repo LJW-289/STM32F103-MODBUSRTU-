@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务日志</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* 日历样式 */
+        .calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+        .calendar-header {
+            text-align: center;
+            font-weight: bold;
+            padding: 8px 0;
+            background: var(--primary);
+            color: white;
+            border-radius: 5px;
+        }
+        .calendar-day {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+        }
+        .calendar-day:hover {
+            transform: scale(1.05);
+            background: var(--primary);
+            color: white;
+        }
+        .calendar-day.active {
+            background: var(--primary);
+            color: white;
+            font-weight: bold;
+        }
+        .calendar-day.today {
+            background: #ff4757 !important;
+            color: white !important;
+            font-weight: bold;
+            border: 2px solid #ff0033;
+        }
+        .calendar-day.has-task::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: #ff4757;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+        }
+        .calendar-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .calendar-nav button {
+            padding: 6px 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .today-btn {
+            margin-top: 12px;
+            padding: 8px 16px;
+            background: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+            transition: 0.2s;
+        }
+        .today-btn:hover {
+            background: #ff0033;
+        }
+    </style>
+</head>
+<body>
+<!-- 导航栏（统一顺序） -->
+<div class="navbar">
+    <div class="nav-left">设备监控系统</div>
+    <div class="nav-right">
+        <a href="/charge">充电</a>
+        <a href="/main">设备监控</a>
+        <a href="/task-log" class="active">任务日志</a>
+        <a href="/task-stats">任务统计</a>
+        <a href="/serial">串口监控</a>
+        <a href="/logout">退出登录</a>
+        <button onclick="toggleTheme()" class="theme-btn">切换暗色</button>
+    </div>
+</div>
+
+<div class="container">
+    <h3 style="margin-top: 20px; margin-bottom: 20px;">日历式任务日志</h3>
+
+    <div class="card-group">
+        <!-- 左侧：日历 -->
+        <div class="card" style="min-width: 380px;">
+            <div class="calendar-nav">
+                <button id="prevMonth">← 上个月</button>
+                <h4 id="calendarTitle">2026年4月</h4>
+                <button id="nextMonth">下个月 →</button>
+            </div>
+
+            <!-- 星期表头 -->
+            <div class="calendar">
+                <div class="calendar-header">日</div>
+                <div class="calendar-header">一</div>
+                <div class="calendar-header">二</div>
+                <div class="calendar-header">三</div>
+                <div class="calendar-header">四</div>
+                <div class="calendar-header">五</div>
+                <div class="calendar-header">六</div>
+            </div>
+
+            <!-- 日期 -->
+            <div id="calendarDays" class="calendar"></div>
+
+            <!-- 回到今天按钮 -->
+            <button class="today-btn" id="goToToday">📅 回到今天</button>
+        </div>
+
+        <!-- 右侧：当日任务 -->
+        <div class="card log-card" style="min-width: 380px;">
+            <h4>当日任务 <span id="currentDateText"></span></h4>
+            <div class="task-list" id="taskList" style="height: 330px;">
+                请选择日期查看任务
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加任务 -->
+    <div class="card">
+        <h4>添加任务记录</h4>
+        <input type="date" id="taskDate" class="task-input" style="max-width: 300px;">
+        <textarea id="taskContent" class="task-input" placeholder="工作内容" rows="2"></textarea>
+        <textarea id="taskProblem" class="task-input" placeholder="遇到的问题" rows="2"></textarea>
+        <button class="task-btn" onclick="saveTask()">保存任务</button>
+        <button class="task-btn" onclick="clearInput()" style="background:#ff6b6b;">清空</button>
+        <button class="task-btn" onclick="deleteTodayTasks()" style="background:#ff4444;">清空当日任务</button>
+    </div>
+</div>
+
+<script>
+    // 主题
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme');
+        const newTheme = current === 'light' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        document.querySelector('.theme-btn').textContent = newTheme == 'light' ? '切换暗色' : '切换亮色';
+    }
+    document.querySelector('.theme-btn').textContent = savedTheme == 'light' ? '切换暗色' : '切换亮色';
+
+    // 今日日期
+    const TODAY = new Date();
+    const TODAY_STR = TODAY.toISOString().split('T')[0];
+
+    // 当前视图日期
+    let currentDate = new Date();
+    let selectedDate = TODAY_STR;
+
+    // 初始化
+    loadCalendar();
+    loadTasksByDate(selectedDate);
+    document.getElementById('taskDate').value = selectedDate;
+
+    // 回到今天
+    document.getElementById('goToToday').onclick = function(){
+        currentDate = new Date();
+        selectedDate = TODAY_STR;
+        loadCalendar();
+        loadTasksByDate(selectedDate);
+        document.getElementById('taskDate').value = selectedDate;
+    };
+
+    // 加载日历
+    function loadCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        document.getElementById('calendarTitle').innerText = `${year}年${month+1}月`;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const container = document.getElementById('calendarDays');
+        container.innerHTML = '';
+
+        // 空白
+        for (let i = 0; i < firstDay; i++) {
+            container.appendChild(document.createElement('div'));
+        }
+
+        const tasks = JSON.parse(localStorage.getItem('task_logs') || '{}');
+
+        // 日期
+        for (let day = 1; day <= daysInMonth; day++) {
+            const d = `${year}-${String(month+1).padStart(2,0)}-${String(day).padStart(2,0)}`;
+            const el = document.createElement('div');
+            el.className = 'calendar-day';
+            el.innerText = day;
+
+            if (d == selectedDate) el.classList.add('active');
+            if (d == TODAY_STR) el.classList.add('today'); // 今天高亮
+            if (tasks[d] && tasks[d].length > 0) el.classList.add('has-task');
+
+            el.onclick = () => {
+                selectedDate = d;
+                document.getElementById('taskDate').value = d;
+                loadTasksByDate(d);
+                loadCalendar();
+            };
+            container.appendChild(el);
+        }
+    }
+
+    // 加载任务
+    function loadTasksByDate(date) {
+        document.getElementById('currentDateText').innerText = '(' + date + ')';
+        const tasks = JSON.parse(localStorage.getItem('task_logs') || '{}');
+        const list = document.getElementById('taskList');
+
+        if (!tasks[date] || tasks[date].length === 0) {
+            list.innerHTML = '<div>暂无任务记录</div>';
+            return;
+        }
+
+        let html = '';
+        tasks[date].forEach(t => {
+            html += `
+            <div class="task-item">
+                <small>${t.time}</small>
+                <p><strong>工作：</strong>${t.content}</p>
+                <p><strong>问题：</strong>${t.problem}</p>
+            </div>`;
+        });
+        list.innerHTML = html;
+    }
+
+    // 保存任务
+    function saveTask() {
+        const date = document.getElementById('taskDate').value;
+        const content = document.getElementById('taskContent').value.trim();
+        const problem = document.getElementById('taskProblem').value.trim();
+
+        if (!content) { alert('请输入工作内容'); return; }
+
+        const tasks = JSON.parse(localStorage.getItem('task_logs') || '{}');
+        if (!tasks[date]) tasks[date] = [];
+        tasks[date].push({
+            time: new Date().toLocaleString(),
+            content: content,
+            problem: problem || '无'
+        });
+
+        localStorage.setItem('task_logs', JSON.stringify(tasks));
+        loadTasksByDate(date);
+        loadCalendar();
+        clearInput();
+        alert('保存成功！');
+    }
+
+    // 清空输入
+    function clearInput() {
+        document.getElementById('taskContent').value = '';
+        document.getElementById('taskProblem').value = '';
+    }
+
+    // 清空当日任务
+    function deleteTodayTasks() {
+        if (!confirm('确定清空？')) return;
+        const date = document.getElementById('taskDate').value;
+        const tasks = JSON.parse(localStorage.getItem('task_logs') || '{}');
+        delete tasks[date];
+        localStorage.setItem('task_logs', JSON.stringify(tasks));
+        loadTasksByDate(date);
+        loadCalendar();
+    }
+
+    // 切换月份
+    document.getElementById('prevMonth').onclick = () => {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        loadCalendar();
+    };
+    document.getElementById('nextMonth').onclick = () => {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        loadCalendar();
+    };
+</script>
+</body>
+</html>

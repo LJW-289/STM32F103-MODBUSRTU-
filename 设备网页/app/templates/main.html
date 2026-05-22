@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备监控</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <div class="navbar">
+        <div class="nav-left">设备监控系统</div>
+        <div class="nav-right">
+            <a href="/charge">充电</a>
+            <a href="/main" class="active">设备监控</a>
+            <a href="/task-log">任务日志</a>
+            <a href="/task-stats">任务统计</a>
+            <a href="/serial">串口监控</a>
+            <a href="/logout">退出登录</a>
+            <button onclick="toggleTheme()" class="theme-btn">切换暗色</button>
+        </div>
+    </div>
+
+    <!-- 主内容 -->
+    <div class="container">
+        <h3>设备状态总览</h3>
+        <div class="card-group">
+            <!-- 设备信息卡片 -->
+            <div class="card">
+                <h4>设备信息</h4>
+                <p>设备编号：DEV-2025</p>
+                <p>运行状态：<span class="status-online">在线</span></p>
+                <p>系统版本：V1.0.0</p>
+            </div>
+
+            <!-- 网络状态卡片 -->
+            <div class="card">
+                <h4>网络状态</h4>
+                <p>连接状态：已连接</p>
+                <p>信号强度：优秀</p>
+                <p>本地IP：127.0.0.1</p>
+            </div>
+
+            <!-- 操作卡片 -->
+            <div class="card">
+                <h4>设备操作</h4>
+                <button class="opt-btn">重启设备</button>
+                <button class="opt-btn">更新固件</button>
+                <button class="opt-btn">诊断网络</button>
+            </div>
+        </div>
+
+        <!-- 系统日志 -->
+        <div class="card log-card">
+            <h4>系统日志</h4>
+            <div class="logs">
+                {% for log in logs %}
+                <div>{{ log }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 主题初始化
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        updateBtnText();
+
+        // 切换主题
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            const newTheme = current === 'light' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateBtnText();
+        }
+
+        // 更新按钮文字
+        function updateBtnText() {
+            const btn = document.querySelector('.theme-btn');
+            const current = document.documentElement.getAttribute('data-theme');
+            btn.textContent = current === 'light' ? '切换暗色' : '切换亮色';
+        }
+
+        // 日志自动刷新
+        setInterval(() => {
+            const logs = document.querySelector('.logs');
+            const time = new Date().toLocaleString();
+            logs.innerHTML += `<div>[${time}] 系统运行正常</div>`;
+            logs.scrollTop = logs.scrollHeight;
+        }, 30000);
+    </script>
+</body>
+</html>
